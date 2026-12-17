@@ -56,11 +56,14 @@ const eventProps = {
 const tools = [
   {
     name: 'outlook-status',
-    description: 'Checks the connection to Outlook and shows which account is signed in',
+    description: 'Checks the connection to Outlook and shows which mailbox the tools are using and which other mailboxes are in the profile',
     inputSchema: { type: 'object', properties: {} },
     handler: wrap(async () => {
       const r = await call('whoami', {});
-      return text(`Connected to Outlook ${r.outlookVersion} as ${r.name}${r.address ? ` <${r.address}>` : ''}.`);
+      const using = r.usingProfileDefault
+        ? `Could not find a mailbox for ${r.address}; using the profile default "${r.mailbox}". Set OUTLOOK_MAILBOX to choose one.`
+        : `Using mailbox "${r.mailbox}" (${r.address}).`;
+      return text(`Connected to Outlook ${r.outlookVersion} as ${r.name}.\n${using}\nMailboxes in this profile: ${(r.stores || []).join(', ')}`);
     })
   },
   {

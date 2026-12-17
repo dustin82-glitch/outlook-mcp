@@ -43,19 +43,68 @@ function Escape-Dasl($s) {
   return ([string]$s).Replace("'", "''")
 }
 
+# ---------------------------------------------------------------- mailbox selection
+# An Outlook profile can hold several mailboxes (e.g. a colleague's shared mailbox),
+# and the profile's default store is not always the user's own. We pick the store and
+# sending account for one address: the 'mailbox' argument, else OUTLOOK_MAILBOX, else
+# the signed-in user's own address.
+
+function Get-UserAddress($ns) {
+  try {
+    $ex = $ns.CurrentUser.AddressEntry.GetExchangeUser()
+    if ($null -ne $ex -and $ex.PrimarySmtpAddress) { return [string]$ex.PrimarySmtpAddress }
+  } catch {}
+  return [string]$ns.CurrentUser.AddressEntry.Address
+}
+
+function Select-Mailbox($ns) {
+  $want = Get-Arg 'mailbox' $null
+  if (-not $want) { $want = $env:OUTLOOK_MAILBOX }
+  if (-not $want) { $want = Get-UserAddress $ns }
+  $mbx = [pscustomobject]@{ Address = $want; Store = $null; Account = $null }
+  foreach ($acc in $ns.Accounts) {
+    if ([string]$acc.SmtpAddress -ieq $want) {
+      $mbx.Account = $acc
+      try { $mbx.Store = $acc.DeliveryStore } catch {}
+      break
+    }
+  }
+  if ($null -eq $mbx.Store) {
+    foreach ($st in $ns.Stores) {
+      if ([string]$st.DisplayName -ieq $want) { $mbx.Store = $st; break }
+    }
+  }
+  if ($null -eq $mbx.Store -and ((Get-Arg 'mailbox' $null) -or $env:OUTLOOK_MAILBOX)) {
+    $names = @(); foreach ($st in $ns.Stores) { $names += [string]$st.DisplayName }
+    throw "Mailbox '$want' not found in Outlook. Available: $($names -join ', ')"
+  }
+  return $mbx
+}
+
+function Get-Default([int]$kind) {
+  if ($null -ne $script:Mbx.Store) { return $script:Mbx.Store.GetDefaultFolder($kind) }
+  return $script:Ns.GetDefaultFolder($kind)
+}
+
+function Set-SendAccount($item) {
+  if ($null -ne $script:Mbx.Account) {
+    try { $item.SendUsingAccount = $script:Mbx.Account } catch {}
+  }
+}
+
 function Get-MailFolder($ns, $name) {
   if ([string]::IsNullOrWhiteSpace($name)) { $name = 'inbox' }
   switch ($name.ToLower()) {
-    'inbox'   { return $ns.GetDefaultFolder(6) }
-    'sent'    { return $ns.GetDefaultFolder(5) }
-    'sent items' { return $ns.GetDefaultFolder(5) }
-    'drafts'  { return $ns.GetDefaultFolder(16) }
-    'deleted' { return $ns.GetDefaultFolder(3) }
-    'deleted items' { return $ns.GetDefaultFolder(3) }
-    'junk'    { return $ns.GetDefaultFolder(23) }
-    'outbox'  { return $ns.GetDefaultFolder(4) }
+    'inbox'   { return (Get-Default 6) }
+    'sent'    { return (Get-Default 5) }
+    'sent items' { return (Get-Default 5) }
+    'drafts'  { return (Get-Default 16) }
+    'deleted' { return (Get-Default 3) }
+    'deleted items' { return (Get-Default 3) }
+    'junk'    { return (Get-Default 23) }
+    'outbox'  { return (Get-Default 4) }
   }
-  $inbox = $ns.GetDefaultFolder(6)
+  $inbox = (Get-Default 6)
   foreach ($f in $inbox.Folders) { if ($f.Name -ieq $name) { return $f } }
   $root = $inbox.Parent
   foreach ($f in $root.Folders) { if ($f.Name -ieq $name) { return $f } }
@@ -246,7 +295,9 @@ function Do-MarkRead {
 }
 
 function New-Mail {
-  $mail = $script:Outlook.CreateItem(0)
+  # Create in the selected mailbox's Drafts so it is owned by, and sent from, that account.
+  $mail = (Get-Default 16).Items.Add(0)
+  Set-SendAccount $mail
   $mail.Subject = Get-Arg 'subject' ''
   Add-Recipients $mail (Get-Arg 'to' '') 1
   Add-Recipients $mail (Get-Arg 'cc' '') 2
@@ -275,6 +326,7 @@ function Do-DraftEmail {
 function Do-Reply {
   $m = Get-ItemById
   if (Get-Arg 'replyAll' $false) { $r = $m.ReplyAll() } else { $r = $m.Reply() }
+  Set-SendAccount $r
   Add-Recipients $r (Get-Arg 'cc' '') 2
   Prepend-Body $r (Get-Arg 'body' '')
   if (Get-Arg 'draftOnly' $false) {
@@ -290,6 +342,7 @@ function Do-Reply {
 function Do-Forward {
   $m = Get-ItemById
   $f = $m.Forward()
+  Set-SendAccount $f
   Add-Recipients $f (Get-Arg 'to' '') 1
   if ($f.Recipients.Count -eq 0) { throw 'At least one recipient (to) is required.' }
   Prepend-Body $f (Get-Arg 'comment' '')
@@ -346,7 +399,7 @@ function Do-ReadAttachment {
 
 function Do-ListEvents {
   $ns = $script:Outlook.GetNamespace('MAPI')
-  $cal = $ns.GetDefaultFolder(9)
+  $cal = Get-Default 9
   $start = Parse-Date (Get-Arg 'startDateTime' $null)
   if ($null -eq $start) { $start = (Get-Date).Date }
   $end = Parse-Date (Get-Arg 'endDateTime' $null)
@@ -379,7 +432,9 @@ function Do-CreateEvent {
   if (-not (Get-Arg 'subject' $null) -or -not (Get-Arg 'start' $null) -or -not (Get-Arg 'end' $null)) {
     throw 'subject, start and end are required.'
   }
-  $appt = $script:Outlook.CreateItem(1)
+  # Create in the selected mailbox's own calendar, not the profile default.
+  $appt = (Get-Default 9).Items.Add(1)
+  Set-SendAccount $appt
   Apply-EventFields $appt $true
   $attendees = @(Get-Arg 'attendees' @())
   if ($attendees.Count -gt 0) {
@@ -447,10 +502,7 @@ function Do-FreeBusy {
   $start = $start.Date
   $interval = [int](Get-Arg 'intervalMinutes' 30)
   $people = @(Get-Arg 'attendees' @())
-  $me = $ns.CurrentUser.AddressEntry
-  $myAddress = $null
-  try { $ex = $me.GetExchangeUser(); if ($null -ne $ex) { $myAddress = $ex.PrimarySmtpAddress } } catch {}
-  if (-not $myAddress) { $myAddress = $me.Address }
+  $myAddress = $script:Mbx.Address
   $results = @()
   foreach ($addr in @($myAddress) + $people) {
     if (-not $addr) { continue }
@@ -467,11 +519,18 @@ function Do-FreeBusy {
 }
 
 function Do-Whoami {
-  $ns = $script:Outlook.GetNamespace('MAPI')
-  $me = $ns.CurrentUser
-  $addr = $null
-  try { $ex = $me.AddressEntry.GetExchangeUser(); if ($null -ne $ex) { $addr = $ex.PrimarySmtpAddress } } catch {}
-  return @{ name = $me.Name; address = $addr; outlookVersion = $script:Outlook.Version }
+  $ns = $script:Ns
+  $stores = @(); foreach ($st in $ns.Stores) { $stores += [string]$st.DisplayName }
+  $defaultStore = $null; try { $defaultStore = [string]$ns.DefaultStore.DisplayName } catch {}
+  return @{
+    name = $ns.CurrentUser.Name
+    address = $script:Mbx.Address
+    mailbox = $(if ($null -ne $script:Mbx.Store) { [string]$script:Mbx.Store.DisplayName } else { $defaultStore })
+    usingProfileDefault = ($null -eq $script:Mbx.Store)
+    profileDefaultStore = $defaultStore
+    stores = $stores
+    outlookVersion = $script:Outlook.Version
+  }
 }
 
 # ---------------------------------------------------------------- dispatch
@@ -480,6 +539,8 @@ try {
   $script:A = $null
   if ($InputJson) { $script:A = $InputJson | ConvertFrom-Json }
   $script:Outlook = Get-Outlook
+  $script:Ns = $script:Outlook.GetNamespace('MAPI')
+  $script:Mbx = Select-Mailbox $script:Ns
   $result = switch ($Action) {
     'whoami'           { Do-Whoami }
     'list-emails'      { Do-ListEmails }

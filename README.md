@@ -143,6 +143,10 @@ client secret or sign-in is needed. Check with your IT team that this is allowed
 
 Requirements: Windows, classic Outlook (not "new Outlook") installed and signed in, Node.js.
 
+If the Outlook profile holds several mailboxes, the tools use the signed-in user's own mailbox,
+not the profile's default data file. Set `OUTLOOK_MAILBOX` (an address or mailbox display name)
+in the server's `env` to pick another one. `outlook-status` shows which mailbox is in use.
+
 ```json
 {
   "mcpServers": {
