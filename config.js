@@ -43,7 +43,7 @@ module.exports = {
   MAX_RESULT_COUNT: 50,
 
   // Timezone
-  DEFAULT_TIMEZONE: "Central European Standard Time",
+  DEFAULT_TIMEZONE: process.env.OUTLOOK_TIMEZONE || "Central European Standard Time",
 
   // OneDrive constants
   ONEDRIVE_SELECT_FIELDS: 'id,name,size,lastModifiedDateTime,webUrl,folder,file,parentReference',

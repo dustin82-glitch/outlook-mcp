@@ -8,6 +8,8 @@ const handleSendEmail = require('./send');
 const handleDraftEmail = require('./draft');
 const handleMarkAsRead = require('./mark-as-read');
 const handleDeleteEmail = require('./delete');
+const { handleReplyEmail, handleForwardEmail } = require('./reply');
+const { handleListAttachments, handleReadAttachment } = require('./attachments');
 
 // Email tool definitions
 const emailTools = [
@@ -209,6 +211,62 @@ const emailTools = [
       required: ["id"]
     },
     handler: handleDeleteEmail
+  },
+  {
+    name: "reply-email",
+    description: "Replies to an email (keeps the thread). Set replyAll to reply to everyone, or draftOnly to save the reply to Drafts for review instead of sending.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID of the email to reply to" },
+        body: { type: "string", description: "Reply text (added above the quoted original)" },
+        replyAll: { type: "boolean", description: "Reply to all recipients (default: false)" },
+        cc: { type: "string", description: "Comma-separated extra CC addresses" },
+        draftOnly: { type: "boolean", description: "Save the reply as a draft instead of sending (default: false)" }
+      },
+      required: ["id", "body"]
+    },
+    handler: handleReplyEmail
+  },
+  {
+    name: "forward-email",
+    description: "Forwards an email, with its attachments, to one or more recipients. Set draftOnly to save it to Drafts instead of sending.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID of the email to forward" },
+        to: { type: "string", description: "Comma-separated recipient email addresses" },
+        comment: { type: "string", description: "Optional note added above the forwarded email" },
+        draftOnly: { type: "boolean", description: "Save the forward as a draft instead of sending (default: false)" }
+      },
+      required: ["id", "to"]
+    },
+    handler: handleForwardEmail
+  },
+  {
+    name: "list-attachments",
+    description: "Lists the attachments on an email with their names, types, sizes and IDs",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID of the email" }
+      },
+      required: ["id"]
+    },
+    handler: handleListAttachments
+  },
+  {
+    name: "read-attachment",
+    description: "Reads the content of a text-based attachment (txt, csv, json, xml, html, ics, md). Other file types return their details only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "ID of the email" },
+        attachmentId: { type: "string", description: "ID of the attachment, from list-attachments" }
+      },
+      required: ["id", "attachmentId"]
+    },
+    handler: handleReadAttachment
   }
 ];
 
@@ -220,5 +278,9 @@ module.exports = {
   handleSendEmail,
   handleDraftEmail,
   handleMarkAsRead,
-  handleDeleteEmail
+  handleDeleteEmail,
+  handleReplyEmail,
+  handleForwardEmail,
+  handleListAttachments,
+  handleReadAttachment
 };
