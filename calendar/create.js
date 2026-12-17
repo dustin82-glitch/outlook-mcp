@@ -11,7 +11,7 @@ const { DEFAULT_TIMEZONE } = require('../config');
  * @returns {object} - MCP response
  */
 async function handleCreateEvent(args) {
-  const { subject, start, end, attendees, body } = args;
+  const { subject, start, end, attendees, body, location, isOnlineMeeting, isAllDay, reminderMinutesBeforeStart, showAs } = args;
 
   if (!subject || !start || !end) {
     return {
@@ -37,6 +37,17 @@ async function handleCreateEvent(args) {
       attendees: attendees?.map(email => ({ emailAddress: { address: email }, type: "required" })),
       body: { contentType: "HTML", content: body || "" }
     };
+    if (location) bodyContent.location = { displayName: location };
+    if (isOnlineMeeting) {
+      bodyContent.isOnlineMeeting = true;
+      bodyContent.onlineMeetingProvider = "teamsForBusiness";
+    }
+    if (isAllDay) bodyContent.isAllDay = true;
+    if (showAs) bodyContent.showAs = showAs;
+    if (reminderMinutesBeforeStart !== undefined) {
+      bodyContent.isReminderOn = true;
+      bodyContent.reminderMinutesBeforeStart = reminderMinutesBeforeStart;
+    }
 
     // Make API call
     const response = await callGraphAPI(accessToken, 'POST', endpoint, bodyContent);
@@ -44,7 +55,7 @@ async function handleCreateEvent(args) {
     return {
       content: [{
         type: "text",
-        text: `Event '${subject}' has been successfully created.`
+        text: `Event '${subject}' has been successfully created.${response && response.id ? `\nEvent ID: ${response.id}` : ''}`
       }]
     };
   } catch (error) {

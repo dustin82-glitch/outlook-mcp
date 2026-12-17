@@ -85,9 +85,15 @@ A comprehensive MCP (Model Context Protocol) server that connects Claude with Mi
 | `search-emails` | Search emails with filters |
 | `read-email` | Read email content |
 | `send-email` | Send a new email |
+| `reply-email` | Reply or reply-all to an email (or save the reply as a draft) |
+| `forward-email` | Forward an email (or save the forward as a draft) |
+| `list-attachments` | List an email's attachments |
+| `read-attachment` | Read a text-based attachment (txt, csv, json, xml, html, ics, md) |
 | `mark-as-read` | Mark email as read/unread |
 | `list-events` | List calendar events |
-| `create-event` | Create calendar event |
+| `create-event` | Create calendar event (location, Teams link, all-day, reminder) |
+| `update-event` | Reschedule or edit an existing event |
+| `find-free-time` | Find free slots in working hours, for you and optional attendees |
 | `accept-event` | Accept event invitation |
 | `decline-event` | Decline event invitation |
 | `delete-event` | Delete calendar event |
@@ -192,6 +198,8 @@ MS_CLIENT_ID=your-application-client-id-here
 MS_CLIENT_SECRET=your-client-secret-VALUE-here
 MS_TENANT_ID=your-tenant-id-here
 USE_TEST_MODE=false
+# Optional: Windows time zone name used for calendar tools
+OUTLOOK_TIMEZONE=Eastern Standard Time
 ```
 
 **Important Notes:**
