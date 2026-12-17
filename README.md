@@ -134,6 +134,34 @@ A comprehensive MCP (Model Context Protocol) server that connects Claude with Mi
 6. **Authenticate**: Use the authenticate tool in Claude to get the OAuth URL
 7. **Start using**: Access your M365 data through Claude!
 
+## Outlook desktop mode (no Azure app needed)
+
+If your organization blocks user consent for Azure apps ("Need admin approval"), you can run
+`outlook-desktop/server.js` instead. It drives the **classic Outlook** app on your Windows PC
+through COM, using the account Outlook is already signed in to, so no app registration,
+client secret or sign-in is needed. Check with your IT team that this is allowed.
+
+Requirements: Windows, classic Outlook (not "new Outlook") installed and signed in, Node.js.
+
+If the Outlook profile holds several mailboxes, the tools use the signed-in user's own mailbox,
+not the profile's default data file. Set `OUTLOOK_MAILBOX` (an address or mailbox display name)
+in the server's `env` to pick another one. `outlook-status` shows which mailbox is in use.
+
+```json
+{
+  "mcpServers": {
+    "outlook": {
+      "command": "node",
+      "args": ["C:\\path\\to\\outlook-mcp\\outlook-desktop\\server.js"]
+    }
+  }
+}
+```
+
+Tools: `outlook-status`, `list-emails`, `search-emails`, `read-email`, `mark-as-read`, `send-email`,
+`draft-email`, `reply-email`, `forward-email`, `list-attachments`, `read-attachment`, `list-events`,
+`create-event`, `update-event`, `delete-event`, `respond-event`, `find-free-time`.
+
 ## Installation
 
 ### Prerequisites

@@ -5,10 +5,12 @@
   "main": "index.js",
   "bin": {
     "m365-mcp": "./index.js",
-    "m365-mcp-auth": "./outlook-auth-server.js"
+    "m365-mcp-auth": "./outlook-auth-server.js",
+    "outlook-desktop-mcp": "./outlook-desktop/server.js"
   },
   "scripts": {
     "start": "node index.js",
+    "start-desktop": "node outlook-desktop/server.js",
     "auth-server": "node outlook-auth-server.js",
     "test-mode": "USE_TEST_MODE=true node index.js",
     "inspect": "npx @modelcontextprotocol/inspector node index.js",
