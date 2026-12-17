@@ -6,6 +6,10 @@
  * Microsoft 365 services (Outlook, OneDrive, Power Automate)
  * through the Microsoft Graph API and Flow API.
  */
+// Load a .env file next to this script (if present) so secrets don't need to
+// live in the Claude Desktop config. Values already in the environment win.
+require('dotenv').config({ path: require('path').join(__dirname, '.env'), quiet: true });
+
 const { Server } = require("@modelcontextprotocol/sdk/server/index.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const config = require('./config');
